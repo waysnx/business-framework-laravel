@@ -1,5 +1,9 @@
 # WaysNX Business Framework — Laravel Implementation
 
+**Security Notice — Published Version 0.1.0**
+
+The published version of this package has incomplete authorization and validation enforcement. Do not rely on it to protect business operations or validate security-sensitive input. Applications currently using this version must implement their own authorization and validation safeguards. A corrected release is being prepared. Follow this repository for remediation updates.
+
 Official Laravel 13 implementation of the WaysNX Business Framework (WBF).
 
 > **Unreleased changes on this branch (Phase 0.1, 2026-11-01).** Breaking: `Registry\WorkflowStep` requires a `sequence` (no default of `0`). Additive: `BusinessFunctionRuntime::run()` returns an `ExecutionResult` with six statuses, and categorized exceptions control classification. See [Execution results and error categories](#execution-results-and-error-categories-phase-01).
