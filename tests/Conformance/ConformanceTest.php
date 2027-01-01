@@ -306,7 +306,7 @@ final class ConformanceTest extends TestCase
         );
 
         $map = fn(array $issues) => array_values(array_map(
-            fn($i) => ['ruleId' => $i->ruleId, 'field' => $i->target, 'code' => $i->errorCode],
+            fn($i) => ['ruleId' => $i->ruleId, 'field' => ($i->target === '' ? null : $i->target), 'code' => $i->errorCode],
             $issues
         ));
 
@@ -315,6 +315,33 @@ final class ConformanceTest extends TestCase
             'errors' => $map($result->errors()),
             'warnings' => $map($result->warnings()),
         ];
+    }
+
+    /**
+     * Application-style authorizer for the 'permission' fixtures. The runtime
+     * passes the business function in; this reads its declared permissions and
+     * allows only when the caller holds every one of them.
+     *
+     * @param list<string> $callerPermissions
+     */
+    private function permissionAuthorizer(array $callerPermissions): AuthorizerInterface
+    {
+        return new class ($callerPermissions) implements AuthorizerInterface {
+            /** @param list<string> $held */
+            public function __construct(private array $held)
+            {
+            }
+
+            public function authorize(BusinessFunctionInterface $function, array $request, mixed $caller)
+            {
+                $declared = $function->getAuthorizationRequirements()['permissions'] ?? [];
+                $missing = array_values(array_diff($declared, $this->held));
+
+                return $missing === []
+                    ? AuthorizationDecision::allow('fixture')
+                    : AuthorizationDecision::deny('missing permission: ' . implode(', ', $missing));
+            }
+        };
     }
 
     private function authorizerFor(string $mode): ?AuthorizerInterface
@@ -346,7 +373,7 @@ final class ConformanceTest extends TestCase
     {
         $state = (object) ['logicInvoked' => false];
         $bf = self::fixtureFunction($input['function'], $input['behavior'], $input['response'] ?? [], $state);
-        $authorizer = $this->authorizerFor($input['authorization']);
+        $authorizer = $input['authorization'] === 'permission' ? $this->permissionAuthorizer($input['callerPermissions'] ?? []) : $this->authorizerFor($input['authorization']);
         if ($authorizer !== null) {
             $bf->setAuthorizer($authorizer);
         }
@@ -524,7 +551,7 @@ final class ConformanceTest extends TestCase
                 $this->responseContract = ['fields' => []];
                 $this->errorCategories = [];
                 $this->validationRules = [];
-                $this->authorizationRequirements = [];
+                $this->authorizationRequirements = ['permissions' => array_values($identity['permissions'] ?? [])];
                 $this->businessRules = [];
                 $this->observabilityRequirements = [];
                 $this->auditRequirements = [];
